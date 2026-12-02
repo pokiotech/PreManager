@@ -302,6 +302,7 @@ class _AdminPanelState extends State<AdminPanel> {
                                 items: const [
                                   DropdownMenuItem(value: 'KG', child: Text('KG')),
                                   DropdownMenuItem(value: 'piece', child: Text('Piece')),
+                                  DropdownMenuItem(value: 'SC', child: Text('SC')),
                                 ],
                                 onChanged: (val) {
                                   if (val != null) setStateDialog(() => _unitType = val);
