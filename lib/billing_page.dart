@@ -407,13 +407,15 @@ class _BillingPageState extends State<BillingPage> {
             ? (product['price'] as int).toDouble()
             : (product['price'] ?? 0.0) as double;
 
+        final isServiceCharge = product['unit_type'] == 'SC';
+
         final qty = entry.value;
         final itemTotal = price * qty;
 
         return ReceiptItemTwo(
           name: product['name'].toString(),
-          qty: qty,
-          price: price,
+          qty: isServiceCharge ? 0 : qty,
+          price: isServiceCharge ? 0 : price,
           amount: itemTotal,
         );
       }).toList();
@@ -541,11 +543,20 @@ class _BillingPageState extends State<BillingPage> {
 
       final unit = product['unit_type'] ?? '';
 
-      buffer.writeln(
-        "${product['name']} "
-            "(${entry.value} $unit) "
-            "₹${(price * entry.value).toStringAsFixed(2)}",
-      );
+      final itemTotal = price * entry.value;
+
+      if (unit == 'SC') {
+        buffer.writeln(
+          "${product['name']} "
+              "₹${itemTotal.toStringAsFixed(2)}",
+        );
+      } else {
+        buffer.writeln(
+          "${product['name']} "
+              "(${entry.value} $unit) "
+              "₹${itemTotal.toStringAsFixed(2)}",
+        );
+      }
     }
 
     buffer.writeln("--------------------------");
@@ -1795,7 +1806,7 @@ class _BillingPageState extends State<BillingPage> {
           color: const Color(0xFF263238),
         ),
         decoration: InputDecoration(
-          labelText: "Qty (kg)",
+          labelText: "Qty (Kg or SC)",
           labelStyle: GoogleFonts.poppins(
             fontSize: 9,
             color: Colors.grey.shade600,
