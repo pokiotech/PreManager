@@ -497,7 +497,7 @@ class _SalesReportPageState
                   [
                     'Total Revenue',
                     '',
-                    'Rs ${grandTotal.toStringAsFixed(2)}',
+                    'Rs. ${grandTotal.toStringAsFixed(2)}',
                   ],
                 ],
               ),
