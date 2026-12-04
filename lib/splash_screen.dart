@@ -322,7 +322,7 @@ class _SplashScreenState extends State<SplashScreen>
                     Opacity(
                       opacity: _brandOpacity.value,
                       child: const Text(
-                        "Version : 1.0.3",
+                        "Version : 1.0.4",
                         style: TextStyle(
                           color: Color(0xFF5CA6DC),
                           fontSize: 13,
