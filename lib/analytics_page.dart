@@ -1,7 +1,14 @@
 import 'package:flutter/material.dart';
 
 class AnalyticsPage extends StatelessWidget {
-  const AnalyticsPage({super.key});
+  final String storeId;
+  final String storeName;
+
+  const AnalyticsPage({
+    super.key,
+    required this.storeId,
+    required this.storeName,
+  });
 
   @override
   Widget build(BuildContext context) {

@@ -16,6 +16,8 @@ import 'dart:io';
 // 👇 IMPORTANT (conditional import)
 import 'pdf_stub.dart'
 if (dart.library.html) 'pdf_web.dart';
+// import analytics page
+import 'analytics_page.dart';
 
 class SalesReportPage extends StatefulWidget {
 
