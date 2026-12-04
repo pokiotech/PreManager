@@ -1,10 +1,23 @@
 
 import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show rootBundle;
+
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+
+import 'package:path_provider/path_provider.dart';
+import 'package:open_file/open_file.dart';
+
+import 'pdf_stub.dart'
+if (dart.library.html) 'pdf_web.dart';
 
 class AnalyticsPage extends StatefulWidget {
   final String storeId;
@@ -43,6 +56,7 @@ class _AnalyticsPageState extends State<AnalyticsPage>
   String selectedView = 'Graph';
 
   bool loading = true;
+  bool pdfLoading = false;
   String? errorMessage;
 
   List<AnalyticsPoint> monthlyData = [];
@@ -900,6 +914,310 @@ class _AnalyticsPageState extends State<AnalyticsPage>
   }
 
   // --------------------------------
+  // DOWNLOAD ANALYTICS PDF
+  // --------------------------------
+
+  Future<void> downloadPdf() async {
+    if (activeData.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No analytics data available to export'),
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      pdfLoading = true;
+    });
+
+    try {
+      final pdf = pw.Document();
+
+      // Load the existing PreManager logo.
+      pw.MemoryImage? logoImage;
+
+      try {
+        final logoData = await rootBundle.load(
+          'assets/images/product_logo.jpeg',
+        );
+
+        logoImage = pw.MemoryImage(
+          logoData.buffer.asUint8List(),
+        );
+      } catch (e) {
+        debugPrint('PDF logo loading error: $e');
+      }
+
+      final isMonthly = selectedPeriod == '12 Months';
+
+      final reportTitle = isMonthly
+          ? 'Monthly Analytics Report'
+          : 'Daily Analytics Report';
+
+      final reportDescription = isMonthly
+          ? 'Last 12 months'
+          : 'Last 14 days';
+
+      final dateFormat = isMonthly
+          ? 'MMM yyyy'
+          : 'dd MMM yyyy';
+
+      final tableRows = activeData.map((point) {
+        return [
+          DateFormat(dateFormat).format(point.date),
+          'Rs. ${point.revenue.toStringAsFixed(2)}',
+          point.bills.toInt().toString(),
+        ];
+      }).toList();
+
+      // Add total row.
+      tableRows.add([
+        'TOTAL',
+        'Rs. ${totalRevenue.toStringAsFixed(2)}',
+        totalBills.toInt().toString(),
+      ]);
+
+      pdf.addPage(
+        pw.MultiPage(
+          pageFormat: PdfPageFormat.a4,
+          margin: const pw.EdgeInsets.all(30),
+
+          header: (context) {
+            return pw.Column(
+              children: [
+                pw.Row(
+                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: pw.CrossAxisAlignment.center,
+                  children: [
+                    pw.Text(
+                      'Business Analytics',
+                      style: pw.TextStyle(
+                        fontSize: 19,
+                        fontWeight: pw.FontWeight.bold,
+                      ),
+                    ),
+
+                    if (logoImage != null)
+                      pw.Image(
+                        logoImage,
+                        width: 65,
+                        height: 45,
+                        fit: pw.BoxFit.contain,
+                      ),
+                  ],
+                ),
+
+                pw.SizedBox(height: 8),
+                pw.Divider(),
+                pw.SizedBox(height: 12),
+              ],
+            );
+          },
+
+          build: (context) {
+            return [
+              pw.Text(
+                widget.storeName,
+                style: pw.TextStyle(
+                  fontSize: 15,
+                  fontWeight: pw.FontWeight.bold,
+                ),
+              ),
+
+              pw.SizedBox(height: 5),
+
+              pw.Text(
+                reportTitle,
+                style: pw.TextStyle(
+                  fontSize: 13,
+                  fontWeight: pw.FontWeight.bold,
+                ),
+              ),
+
+              pw.SizedBox(height: 3),
+
+              pw.Text(
+                reportDescription,
+                style: const pw.TextStyle(
+                  fontSize: 10,
+                  color: PdfColors.grey700,
+                ),
+              ),
+
+              pw.SizedBox(height: 18),
+
+              // Summary section.
+              pw.Container(
+                padding: const pw.EdgeInsets.all(12),
+                decoration: pw.BoxDecoration(
+                  color: PdfColors.grey100,
+                  borderRadius: pw.BorderRadius.circular(6),
+                ),
+                child: pw.Row(
+                  mainAxisAlignment: pw.MainAxisAlignment.spaceAround,
+                  children: [
+                    pw.Column(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        pw.Text(
+                          'Total Revenue',
+                          style: const pw.TextStyle(
+                            fontSize: 10,
+                            color: PdfColors.grey700,
+                          ),
+                        ),
+                        pw.SizedBox(height: 5),
+                        pw.Text(
+                          'Rs. ${totalRevenue.toStringAsFixed(2)}',
+                          style: pw.TextStyle(
+                            fontSize: 14,
+                            fontWeight: pw.FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    pw.Column(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        pw.Text(
+                          'Total Bills',
+                          style: const pw.TextStyle(
+                            fontSize: 10,
+                            color: PdfColors.grey700,
+                          ),
+                        ),
+                        pw.SizedBox(height: 5),
+                        pw.Text(
+                          totalBills.toInt().toString(),
+                          style: pw.TextStyle(
+                            fontSize: 14,
+                            fontWeight: pw.FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+
+              pw.SizedBox(height: 22),
+
+              // Analytics table.
+              pw.Table.fromTextArray(
+                headers: [
+                  isMonthly ? 'Month' : 'Date',
+                  'Revenue',
+                  'No. of Bills',
+                ],
+                data: tableRows,
+                headerStyle: pw.TextStyle(
+                  fontSize: 10,
+                  fontWeight: pw.FontWeight.bold,
+                  color: PdfColors.white,
+                ),
+                headerDecoration: const pw.BoxDecoration(
+                  color: PdfColor.fromInt(0xFF168C85),
+                ),
+                cellStyle: const pw.TextStyle(
+                  fontSize: 9,
+                ),
+                cellAlignment: pw.Alignment.centerLeft,
+                cellPadding: const pw.EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 7,
+                ),
+                border: pw.TableBorder.all(
+                  color: PdfColors.grey300,
+                  width: 0.5,
+                ),
+                oddRowDecoration: const pw.BoxDecoration(
+                  color: PdfColors.grey100,
+                ),
+              ),
+
+              pw.SizedBox(height: 18),
+            ];
+          },
+
+          footer: (context) {
+            return pw.Column(
+              children: [
+                pw.Divider(color: PdfColors.grey400),
+
+                pw.Row(
+                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                  children: [
+                    pw.Text(
+                      'Powered by Pokio | PreManager',
+                      style: const pw.TextStyle(
+                        fontSize: 8,
+                        color: PdfColors.grey600,
+                      ),
+                    ),
+
+                    pw.Text(
+                      'Page ${context.pageNumber} of ${context.pagesCount}',
+                      style: const pw.TextStyle(
+                        fontSize: 8,
+                        color: PdfColors.grey600,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            );
+          },
+        ),
+      );
+
+      final bytes = await pdf.save();
+
+      final safeStoreName = widget.storeName.replaceAll(
+        RegExp(r'[^A-Za-z0-9_-]'),
+        '_',
+      );
+
+      final fileName =
+          'analytics_${safeStoreName}_${DateTime.now().millisecondsSinceEpoch}.pdf';
+
+      if (kIsWeb) {
+        downloadPdfWeb(
+          bytes,
+          fileName,
+        );
+      } else {
+        final dir = await getApplicationDocumentsDirectory();
+
+        final file = File(
+          '${dir.path}/$fileName',
+        );
+
+        await file.writeAsBytes(bytes);
+
+        await OpenFile.open(file.path);
+      }
+    } catch (e) {
+      debugPrint('Analytics PDF error: $e');
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Failed to generate analytics PDF'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          pdfLoading = false;
+        });
+      }
+    }
+  }
+
+  // --------------------------------
   // ANIMATION PROGRESS
   // --------------------------------
 
@@ -949,7 +1267,29 @@ class _AnalyticsPageState extends State<AnalyticsPage>
           ),
         ),
 
-        // Refresh and Replay actions removed.
+        // PDF download is available only in Table mode.
+        actions: [
+          if (selectedView == 'Table')
+            IconButton(
+              tooltip: 'Download PDF',
+              onPressed: pdfLoading || loading || activeData.isEmpty
+                  ? null
+                  : downloadPdf,
+              icon: pdfLoading
+                  ? const SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Color(0xFF168C85),
+                ),
+              )
+                  : const Icon(
+                Icons.picture_as_pdf,
+                color: Color(0xFF168C85),
+              ),
+            ),
+        ],
       ),
 
       body: loading
