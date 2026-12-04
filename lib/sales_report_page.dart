@@ -444,14 +444,14 @@ class _SalesReportPageState
               pw.SizedBox(height: 6),
 
               pw.Text(
-                'Cash Total: ₹${cashTotal.toStringAsFixed(2)}',
+                'Cash Total: Rs. ${cashTotal.toStringAsFixed(2)}',
                 style: pw.TextStyle(
                   fontWeight: pw.FontWeight.bold,
                 ),
               ),
 
               pw.Text(
-                'UPI Total: ₹${upiTotal.toStringAsFixed(2)}',
+                'UPI Total: Rs. ${upiTotal.toStringAsFixed(2)}',
                 style: pw.TextStyle(
                   fontWeight: pw.FontWeight.bold,
                 ),
@@ -475,7 +475,7 @@ class _SalesReportPageState
                 headers: [
                   'Item Name',
                   'Qty',
-                  'Total ₹',
+                  'Total Rs',
                 ],
 
                 data: [
@@ -497,7 +497,7 @@ class _SalesReportPageState
                   [
                     'Total Revenue',
                     '',
-                    '₹${grandTotal.toStringAsFixed(2)}',
+                    'Rs ${grandTotal.toStringAsFixed(2)}',
                   ],
                 ],
               ),
