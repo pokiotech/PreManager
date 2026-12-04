@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/services.dart'
+    show rootBundle, FilteringTextInputFormatter;
 import 'dart:typed_data';
 
 import 'package:pdf/pdf.dart';
@@ -25,6 +26,7 @@ class SalesReportPage extends StatefulWidget {
   final String storeName;
   final String storeTmZn;
   final String storePlace;
+  final String salesReportKey;
 
   const SalesReportPage({
     super.key,
@@ -32,6 +34,7 @@ class SalesReportPage extends StatefulWidget {
     required this.storeName,
     required this.storeTmZn,
     required this.storePlace,
+    required this.salesReportKey,
   });
 
   @override
@@ -41,6 +44,12 @@ class SalesReportPage extends StatefulWidget {
 
 class _SalesReportPageState
     extends State<SalesReportPage> {
+  //added for access key
+  bool isAccessGranted = false;
+  bool isCheckingAccess = true;
+
+  final TextEditingController _keyController = TextEditingController();
+  //
   bool isMonthlyReport = false;
 
   int startMonth = DateTime.now().month;
@@ -84,14 +93,133 @@ class _SalesReportPageState
 
   @override
   void initState() {
-
     super.initState();
+
     years = List.generate(
       5,
           (i) => DateTime.now().year - 2 + i,
     );
 
-    initializeSalesReport();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      showAccessKeyDialog();
+    });
+  }
+  ////////
+  /// access key check
+  ////////
+  Future<void> showAccessKeyDialog() async {
+    if (!mounted) return;
+
+    // Existing stores without a configured key
+    if (widget.salesReportKey.isEmpty) {
+      setState(() {
+        isCheckingAccess = false;
+      });
+
+      await showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => AlertDialog(
+          title: const Text('Access Key Not Configured'),
+          content: const Text(
+            'A Sales Report access key has not been configured for this store. '
+                'Please contact the administrator.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+                Navigator.of(context).pop();
+              },
+              child: const Text('Go Back'),
+            ),
+          ],
+        ),
+      );
+
+      return;
+    }
+
+    bool hasError = false;
+
+    await showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              title: const Text('Sales Report Access'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'Enter your 4-digit access key to continue.',
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: _keyController,
+                    keyboardType: TextInputType.number,
+                    obscureText: true,
+                    maxLength: 4,
+                    autofocus: true,
+                    textAlign: TextAlign.center,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                    ],
+                    decoration: InputDecoration(
+                      hintText: 'Enter 4-digit key',
+                      counterText: '',
+                      errorText: hasError
+                          ? 'Incorrect access key'
+                          : null,
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    Navigator.of(dialogContext).pop();
+                    Navigator.of(context).pop();
+                  },
+                  child: const Text('Cancel'),
+                ),
+                ElevatedButton(
+                  onPressed: () {
+                    if (_keyController.text ==
+                        widget.salesReportKey) {
+                      Navigator.of(dialogContext).pop(true);
+                    } else {
+                      setDialogState(() {
+                        hasError = true;
+                      });
+                    }
+                  },
+                  child: const Text('Verify'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    ).then((result) {
+      if (!mounted) return;
+
+      if (result == true) {
+        setState(() {
+          isAccessGranted = true;
+          isCheckingAccess = false;
+        });
+
+        initializeSalesReport();
+      } else {
+        setState(() {
+          isCheckingAccess = false;
+        });
+      }
+    });
   }
 
   ///////////////////////////////////////////////////////
@@ -613,7 +741,11 @@ class _SalesReportPageState
       ),
     );
   }
-
+  @override
+  void dispose() {
+    _keyController.dispose();
+    super.dispose();
+  }
   ///////////////////////////////////////////////////////
   /// UI
   ///////////////////////////////////////////////////////
@@ -690,15 +822,20 @@ class _SalesReportPageState
         ],
       ),
 
-      body: loading
-
+      body: isCheckingAccess
           ? const Center(
-        child:
-        CircularProgressIndicator(),
+        child: CircularProgressIndicator(),
       )
-
-
-
+          : !isAccessGranted
+          ? const Center(
+        child: Text(
+          'Sales Report access required',
+        ),
+      )
+          : loading
+          ? const Center(
+        child: CircularProgressIndicator(),
+      )
           : RefreshIndicator(
 
         onRefresh:

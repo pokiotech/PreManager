@@ -14,6 +14,7 @@ final String storeId;
 final String storeMobile;
 final String storePlace;
 final String storeTmZn;
+final String salesReportKey;
 
 const HomePage({
 super.key,
@@ -22,6 +23,7 @@ required this.storeId,
 required this.storeMobile,
 required this.storePlace,
 required this.storeTmZn,
+required this.salesReportKey,
 });
 
 static const Color primaryTeal = Color(0xFF00897B);
@@ -597,6 +599,7 @@ storeId: storeId,
 storeName: storeName,
 storePlace:storePlace,
 storeTmZn: storeTmZn,
+salesReportKey: salesReportKey,
 ),
 ),
 );

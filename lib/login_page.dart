@@ -24,7 +24,7 @@ class _LoginPageState extends State<LoginPage> {
       // Fetch store_name and store_id together
       final response = await Supabase.instance.client
           .from('profiles')
-          .select('store_name, store_id,TIME_ZONE,mobile,store_place')
+          .select('store_name, store_id,TIME_ZONE,mobile,store_place,sales_report_key')
           .eq('mobile', mobile)
           .eq('password', password)
           .maybeSingle();
@@ -35,6 +35,8 @@ class _LoginPageState extends State<LoginPage> {
         final storeTmZn = response['TIME_ZONE'] ?? '';
         final String storeMobile = response['mobile']?.toString() ?? 'Store Num';
         final storePlace = response['store_place'] ?? 'Store Place';
+        final String salesReportKey =
+            response['sales_report_key']?.toString() ?? '';
 
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -51,7 +53,9 @@ class _LoginPageState extends State<LoginPage> {
               storeId: storeId,
               storeMobile: storeMobile,
               storePlace: storePlace,
-                storeTmZn: storeTmZn// Pass storeId here
+                storeTmZn: storeTmZn,// Pass storeId here
+              salesReportKey: salesReportKey,
+
             ),
           ),
         );
