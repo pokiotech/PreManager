@@ -648,6 +648,25 @@ class _SalesReportPageState
         ),
 
         actions: [
+          // ANALYTICS BUTTON
+          IconButton(
+            icon: const Icon(
+              Icons.analytics_outlined,
+            ),
+            tooltip: 'Business Analytics',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => AnalyticsPage(
+                    storeId: widget.storeId,
+                    storeName: widget.storeName,
+                  ),
+                ),
+              );
+            },
+          ),
+
 
           IconButton(
 
