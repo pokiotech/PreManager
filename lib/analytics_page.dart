@@ -34,7 +34,6 @@ class AnalyticsPoint {
 
 class _AnalyticsPageState extends State<AnalyticsPage>
     with TickerProviderStateMixin {
-
   late AnimationController _lineController;
   late AnimationController _barController;
 
@@ -54,22 +53,13 @@ class _AnalyticsPageState extends State<AnalyticsPage>
   // --------------------------------
 
   List<AnalyticsPoint> get activeData =>
-      selectedPeriod == '12 Months'
-          ? monthlyData
-          : dailyData;
+      selectedPeriod == '12 Months' ? monthlyData : dailyData;
 
   List<double> get activeRevenue =>
       activeData.map((e) => e.revenue).toList();
 
   List<double> get activeBills =>
       activeData.map((e) => e.bills).toList();
-
-  List<String> get activeLabels =>
-      activeData.map((e) {
-        return selectedPeriod == '12 Months'
-            ? DateFormat('MMM yy').format(e.date)
-            : DateFormat('dd/MM').format(e.date);
-      }).toList();
 
   double get totalRevenue =>
       activeRevenue.fold(0, (a, b) => a + b);
@@ -103,6 +93,50 @@ class _AnalyticsPageState extends State<AnalyticsPage>
         (rawInterval / magnitude).ceil() * magnitude;
 
     return interval * 5;
+  }
+
+  // --------------------------------
+  // TWO-LINE X-AXIS LABEL
+  // --------------------------------
+
+  Widget buildAxisLabel(int index) {
+    if (index < 0 || index >= activeData.length) {
+      return const SizedBox();
+    }
+
+    final date = activeData[index].date;
+
+    final firstLine = selectedPeriod == '12 Months'
+        ? DateFormat('MMM').format(date).toUpperCase()
+        : DateFormat('dd').format(date);
+
+    final secondLine = selectedPeriod == '12 Months'
+        ? DateFormat('yy').format(date)
+        : DateFormat('MM').format(date);
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            firstLine,
+            style: const TextStyle(
+              fontSize: 10,
+              color: Colors.grey,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          Text(
+            secondLine,
+            style: const TextStyle(
+              fontSize: 10,
+              color: Colors.grey,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   // --------------------------------
@@ -143,17 +177,14 @@ class _AnalyticsPageState extends State<AnalyticsPage>
   // --------------------------------
 
   Future<void> loadAnalytics() async {
-
     setState(() {
       loading = true;
       errorMessage = null;
     });
 
     try {
-
       final client = Supabase.instance.client;
 
-      // ONE RPC CALL FOR BOTH DATASETS
       final response = await client.rpc(
         'get_store_analytics',
         params: {
@@ -165,8 +196,7 @@ class _AnalyticsPageState extends State<AnalyticsPage>
         throw Exception('Invalid analytics response');
       }
 
-      final responseMap =
-      Map<String, dynamic>.from(response);
+      final responseMap = Map<String, dynamic>.from(response);
 
       final monthly = _parseResponse(
         responseMap['monthly'],
@@ -188,16 +218,9 @@ class _AnalyticsPageState extends State<AnalyticsPage>
 
       replayAnimations();
 
-      debugPrint(
-        'Monthly records: ${monthlyData.length}',
-      );
-
-      debugPrint(
-        'Daily records: ${dailyData.length}',
-      );
-
+      debugPrint('Monthly records: ${monthlyData.length}');
+      debugPrint('Daily records: ${dailyData.length}');
     } catch (e) {
-
       debugPrint('Analytics loading error: $e');
 
       if (!mounted) return;
@@ -217,7 +240,6 @@ class _AnalyticsPageState extends State<AnalyticsPage>
       dynamic response, {
         required bool isMonthly,
       }) {
-
     if (response == null || response is! List) {
       return [];
     }
@@ -225,28 +247,25 @@ class _AnalyticsPageState extends State<AnalyticsPage>
     final result = <AnalyticsPoint>[];
 
     for (final item in response) {
-
       if (item is! Map) continue;
 
       final row = Map<String, dynamic>.from(item);
 
-      final dateValue = isMonthly
-          ? row['month']
-          : row['date'];
+      final dateValue = isMonthly ? row['month'] : row['date'];
 
       if (dateValue == null) continue;
 
-      final date = DateTime.parse(
-        dateValue.toString(),
-      );
+      final date = DateTime.parse(dateValue.toString());
 
       final revenue = num.tryParse(
         row['revenue']?.toString() ?? '',
-      ) ?? 0;
+      ) ??
+          0;
 
       final bills = num.tryParse(
         row['bill_count']?.toString() ?? '',
-      ) ?? 0;
+      ) ??
+          0;
 
       result.add(
         AnalyticsPoint(
@@ -257,10 +276,7 @@ class _AnalyticsPageState extends State<AnalyticsPage>
       );
     }
 
-    // Keep chronological order.
-    result.sort(
-          (a, b) => a.date.compareTo(b.date),
-    );
+    result.sort((a, b) => a.date.compareTo(b.date));
 
     return result;
   }
@@ -270,7 +286,6 @@ class _AnalyticsPageState extends State<AnalyticsPage>
   // --------------------------------
 
   void changePeriod(String period) {
-
     if (period == selectedPeriod) return;
 
     setState(() {
@@ -287,7 +302,6 @@ class _AnalyticsPageState extends State<AnalyticsPage>
   // --------------------------------
 
   void changeView(String view) {
-
     if (view == selectedView) return;
 
     setState(() {
@@ -300,11 +314,10 @@ class _AnalyticsPageState extends State<AnalyticsPage>
   }
 
   // --------------------------------
-  // REPLAY ANIMATIONS
+  // AUTOMATIC ANIMATIONS
   // --------------------------------
 
   void replayAnimations() {
-
     if (activeData.isEmpty) return;
 
     _lineController.forward(from: 0);
@@ -316,7 +329,6 @@ class _AnalyticsPageState extends State<AnalyticsPage>
   // --------------------------------
 
   List<FlSpot> getAnimatedSpots(double progress) {
-
     final data = activeRevenue;
 
     if (data.isEmpty) return [];
@@ -330,29 +342,22 @@ class _AnalyticsPageState extends State<AnalyticsPage>
     }
 
     final totalSegments = data.length - 1;
-
-    final currentPosition =
-        progress * totalSegments;
-
+    final currentPosition = progress * totalSegments;
     final visibleCount = currentPosition.floor();
 
-    final partialProgress =
-        currentPosition - visibleCount;
+    final partialProgress = currentPosition - visibleCount;
 
     final spots = <FlSpot>[];
 
     for (int i = 0; i <= visibleCount; i++) {
-
       spots.add(
         FlSpot(i.toDouble(), data[i]),
       );
     }
 
     if (visibleCount < data.length - 1) {
-
       final nextValue = data[visibleCount] +
-          (data[visibleCount + 1] -
-              data[visibleCount]) *
+          (data[visibleCount + 1] - data[visibleCount]) *
               partialProgress;
 
       spots.add(
@@ -371,31 +376,19 @@ class _AnalyticsPageState extends State<AnalyticsPage>
   // --------------------------------
 
   Widget buildRevenueChart() {
-
     if (activeData.isEmpty) {
-      return buildNoDataMessage(
-        'No revenue data available',
-      );
+      return buildNoDataMessage('No revenue data available');
     }
 
     return AnimatedBuilder(
       animation: _lineAnimation,
       builder: (context, child) {
-
-        final spots = getAnimatedSpots(
-          _lineAnimation.value,
-        );
+        final spots = getAnimatedSpots(_lineAnimation.value);
 
         return LineChart(
           LineChartData(
-
             minX: 0,
-
-            maxX: math.max(
-              1,
-              activeData.length - 1,
-            ).toDouble(),
-
+            maxX: math.max(1, activeData.length - 1).toDouble(),
             minY: 0,
             maxY: revenueMaxY,
 
@@ -408,17 +401,12 @@ class _AnalyticsPageState extends State<AnalyticsPage>
             borderData: FlBorderData(show: false),
 
             titlesData: FlTitlesData(
-
               topTitles: const AxisTitles(
-                sideTitles: SideTitles(
-                  showTitles: false,
-                ),
+                sideTitles: SideTitles(showTitles: false),
               ),
 
               rightTitles: const AxisTitles(
-                sideTitles: SideTitles(
-                  showTitles: false,
-                ),
+                sideTitles: SideTitles(showTitles: false),
               ),
 
               leftTitles: AxisTitles(
@@ -427,7 +415,6 @@ class _AnalyticsPageState extends State<AnalyticsPage>
                   reservedSize: 48,
                   interval: revenueMaxY / 5,
                   getTitlesWidget: (value, meta) {
-
                     final label = value >= 1000
                         ? '${(value / 1000).toStringAsFixed(
                       value % 1000 == 0 ? 0 : 1,
@@ -449,28 +436,17 @@ class _AnalyticsPageState extends State<AnalyticsPage>
                 sideTitles: SideTitles(
                   showTitles: true,
                   interval: 1,
+                  reservedSize: 42,
                   getTitlesWidget: (value, meta) {
-
                     final index = value.toInt();
 
                     if (index < 0 ||
-                        index >= activeLabels.length ||
+                        index >= activeData.length ||
                         value != index.toDouble()) {
                       return const SizedBox();
                     }
 
-                    return Padding(
-                      padding: const EdgeInsets.only(
-                        top: 10,
-                      ),
-                      child: Text(
-                        activeLabels[index],
-                        style: const TextStyle(
-                          fontSize: 10,
-                          color: Colors.grey,
-                        ),
-                      ),
-                    );
+                    return buildAxisLabel(index);
                   },
                 ),
               ),
@@ -480,9 +456,7 @@ class _AnalyticsPageState extends State<AnalyticsPage>
               enabled: true,
               touchTooltipData: LineTouchTooltipData(
                 getTooltipItems: (spots) {
-
                   return spots.map((spot) {
-
                     final index = spot.x.round().clamp(
                       0,
                       activeData.length - 1,
@@ -508,7 +482,6 @@ class _AnalyticsPageState extends State<AnalyticsPage>
             ),
 
             lineBarsData: [
-
               LineChartBarData(
                 spots: spots,
                 isCurved: true,
@@ -516,7 +489,6 @@ class _AnalyticsPageState extends State<AnalyticsPage>
                 barWidth: 3,
                 color: const Color(0xFF168C85),
 
-                // Show dots, including when only one record exists.
                 dotData: FlDotData(
                   show: true,
                   getDotPainter: (
@@ -538,10 +510,8 @@ class _AnalyticsPageState extends State<AnalyticsPage>
                   show: true,
                   gradient: LinearGradient(
                     colors: [
-                      const Color(0xFF168C85)
-                          .withValues(alpha: 0.25),
-                      const Color(0xFF168C85)
-                          .withValues(alpha: 0.01),
+                      const Color(0xFF168C85).withValues(alpha: 0.25),
+                      const Color(0xFF168C85).withValues(alpha: 0.01),
                     ],
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
@@ -561,20 +531,15 @@ class _AnalyticsPageState extends State<AnalyticsPage>
   // --------------------------------
 
   Widget buildBillsChart() {
-
     if (activeData.isEmpty) {
-      return buildNoDataMessage(
-        'No bill data available',
-      );
+      return buildNoDataMessage('No bill data available');
     }
 
     return AnimatedBuilder(
       animation: _barController,
       builder: (context, child) {
-
         return BarChart(
           BarChartData(
-
             minY: 0,
             maxY: billsMaxY,
 
@@ -587,17 +552,12 @@ class _AnalyticsPageState extends State<AnalyticsPage>
             borderData: FlBorderData(show: false),
 
             titlesData: FlTitlesData(
-
               topTitles: const AxisTitles(
-                sideTitles: SideTitles(
-                  showTitles: false,
-                ),
+                sideTitles: SideTitles(showTitles: false),
               ),
 
               rightTitles: const AxisTitles(
-                sideTitles: SideTitles(
-                  showTitles: false,
-                ),
+                sideTitles: SideTitles(showTitles: false),
               ),
 
               leftTitles: AxisTitles(
@@ -606,7 +566,6 @@ class _AnalyticsPageState extends State<AnalyticsPage>
                   reservedSize: 35,
                   interval: billsMaxY / 5,
                   getTitlesWidget: (value, meta) {
-
                     return Text(
                       value.toInt().toString(),
                       style: const TextStyle(
@@ -622,28 +581,17 @@ class _AnalyticsPageState extends State<AnalyticsPage>
                 sideTitles: SideTitles(
                   showTitles: true,
                   interval: 1,
+                  reservedSize: 42,
                   getTitlesWidget: (value, meta) {
-
                     final index = value.toInt();
 
                     if (index < 0 ||
-                        index >= activeLabels.length ||
+                        index >= activeData.length ||
                         value != index.toDouble()) {
                       return const SizedBox();
                     }
 
-                    return Padding(
-                      padding: const EdgeInsets.only(
-                        top: 10,
-                      ),
-                      child: Text(
-                        activeLabels[index],
-                        style: const TextStyle(
-                          fontSize: 10,
-                          color: Colors.grey,
-                        ),
-                      ),
-                    );
+                    return buildAxisLabel(index);
                   },
                 ),
               ),
@@ -658,7 +606,6 @@ class _AnalyticsPageState extends State<AnalyticsPage>
                     rod,
                     rodIndex,
                     ) {
-
                   if (group.x < 0 ||
                       group.x >= activeData.length) {
                     return null;
@@ -685,38 +632,25 @@ class _AnalyticsPageState extends State<AnalyticsPage>
             barGroups: List.generate(
               activeBills.length,
                   (index) {
-
-                final localProgress =
-                ((_barController.value *
-                    activeBills.length) -
-                    index)
-                    .clamp(0.0, 1.0);
+                final localProgress = (
+                    (_barController.value * activeBills.length) - index
+                ).clamp(0.0, 1.0);
 
                 final animatedProgress =
-                Curves.easeOutCubic.transform(
-                  localProgress,
-                );
+                Curves.easeOutCubic.transform(localProgress);
 
                 final animatedValue =
-                    activeBills[index] *
-                        animatedProgress;
+                    activeBills[index] * animatedProgress;
 
                 return BarChartGroupData(
                   x: index,
                   barRods: [
-
                     BarChartRodData(
                       toY: animatedValue,
-
-                      width: selectedPeriod == '12 Months'
-                          ? 15
-                          : 10,
-
-                      borderRadius:
-                      const BorderRadius.vertical(
+                      width: selectedPeriod == '12 Months' ? 15 : 10,
+                      borderRadius: const BorderRadius.vertical(
                         top: Radius.circular(5),
                       ),
-
                       gradient: const LinearGradient(
                         colors: [
                           Color(0xFF168C85),
@@ -747,7 +681,6 @@ class _AnalyticsPageState extends State<AnalyticsPage>
       IconData icon,
       Color color,
       ) {
-
     return Container(
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
@@ -757,7 +690,6 @@ class _AnalyticsPageState extends State<AnalyticsPage>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-
           Icon(
             icon,
             color: color,
@@ -801,7 +733,6 @@ class _AnalyticsPageState extends State<AnalyticsPage>
     required String subtitle,
     required Widget child,
   }) {
-
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
@@ -812,7 +743,6 @@ class _AnalyticsPageState extends State<AnalyticsPage>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-
           Text(
             title,
             style: const TextStyle(
@@ -844,7 +774,6 @@ class _AnalyticsPageState extends State<AnalyticsPage>
   // --------------------------------
 
   Widget buildNoDataMessage(String message) {
-
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(
@@ -854,7 +783,6 @@ class _AnalyticsPageState extends State<AnalyticsPage>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-
             Icon(
               Icons.insert_chart_outlined,
               size: 42,
@@ -881,7 +809,6 @@ class _AnalyticsPageState extends State<AnalyticsPage>
   // --------------------------------
 
   Widget buildAnalyticsTable() {
-
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
@@ -892,7 +819,6 @@ class _AnalyticsPageState extends State<AnalyticsPage>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-
           const Text(
             'Analytics Details',
             style: TextStyle(
@@ -916,46 +842,31 @@ class _AnalyticsPageState extends State<AnalyticsPage>
           const SizedBox(height: 20),
 
           if (activeData.isEmpty)
-
-            buildNoDataMessage(
-              'No analytics records available',
-            )
-
+            buildNoDataMessage('No analytics records available')
           else
-
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: DataTable(
-
-                headingRowColor:
-                WidgetStateProperty.all(
+                headingRowColor: WidgetStateProperty.all(
                   const Color(0xFFEAF5F4),
                 ),
-
                 columnSpacing: 28,
-
                 columns: const [
-
                   DataColumn(
                     label: Text('Month / Day'),
                   ),
-
                   DataColumn(
                     label: Text('Revenue'),
                     numeric: true,
                   ),
-
                   DataColumn(
                     label: Text('No. of Bills'),
                     numeric: true,
                   ),
                 ],
-
                 rows: activeData.map((point) {
-
                   return DataRow(
                     cells: [
-
                       DataCell(
                         Text(
                           DateFormat(
@@ -968,13 +879,11 @@ class _AnalyticsPageState extends State<AnalyticsPage>
                           ),
                         ),
                       ),
-
                       DataCell(
                         Text(
                           '₹${point.revenue.toStringAsFixed(2)}',
                         ),
                       ),
-
                       DataCell(
                         Text(
                           point.bills.toInt().toString(),
@@ -995,10 +904,8 @@ class _AnalyticsPageState extends State<AnalyticsPage>
   // --------------------------------
 
   Widget buildProgress(double value) {
-
     return Column(
       children: [
-
         LinearProgressIndicator(
           value: value,
           minHeight: 5,
@@ -1026,18 +933,14 @@ class _AnalyticsPageState extends State<AnalyticsPage>
 
   @override
   Widget build(BuildContext context) {
-
     return Scaffold(
-
       backgroundColor: const Color(0xFFF5F7FA),
 
       appBar: AppBar(
         backgroundColor: Colors.white,
-
         iconTheme: const IconThemeData(
           color: Colors.black,
         ),
-
         title: const Text(
           'Business Analytics',
           style: TextStyle(
@@ -1046,42 +949,20 @@ class _AnalyticsPageState extends State<AnalyticsPage>
           ),
         ),
 
-        actions: [
-
-          if (!loading &&
-              errorMessage == null &&
-              selectedView == 'Graph' &&
-              activeData.isNotEmpty)
-
-            IconButton(
-              onPressed: replayAnimations,
-              icon: const Icon(Icons.refresh),
-              tooltip: 'Replay animations',
-            ),
-
-          IconButton(
-            onPressed: loading ? null : loadAnalytics,
-            icon: const Icon(Icons.sync),
-            tooltip: 'Refresh analytics',
-          ),
-        ],
+        // Refresh and Replay actions removed.
       ),
 
       body: loading
-
           ? const Center(
         child: CircularProgressIndicator(
           color: Color(0xFF168C85),
         ),
       )
-
           : errorMessage != null
-
           ? Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-
             const Icon(
               Icons.error_outline,
               size: 45,
@@ -1102,7 +983,6 @@ class _AnalyticsPageState extends State<AnalyticsPage>
           ],
         ),
       )
-
           : _buildDashboard(),
     );
   }
@@ -1112,13 +992,11 @@ class _AnalyticsPageState extends State<AnalyticsPage>
   // --------------------------------
 
   Widget _buildDashboard() {
-
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-
           Text(
             widget.storeName,
             style: const TextStyle(
@@ -1160,31 +1038,24 @@ class _AnalyticsPageState extends State<AnalyticsPage>
             ),
             child: SegmentedButton<String>(
               segments: const [
-
                 ButtonSegment(
                   value: '12 Months',
                   label: Text('12 Months'),
                   icon: Icon(Icons.calendar_month),
                 ),
-
                 ButtonSegment(
                   value: '14 Days',
                   label: Text('Last 14 Days'),
                   icon: Icon(Icons.date_range),
                 ),
               ],
-
               selected: {selectedPeriod},
-
               onSelectionChanged: (selection) {
                 changePeriod(selection.first);
               },
-
               showSelectedIcon: false,
-
               style: SegmentedButton.styleFrom(
-                selectedBackgroundColor:
-                const Color(0xFF168C85),
+                selectedBackgroundColor: const Color(0xFF168C85),
                 selectedForegroundColor: Colors.white,
               ),
             ),
@@ -1202,31 +1073,24 @@ class _AnalyticsPageState extends State<AnalyticsPage>
             ),
             child: SegmentedButton<String>(
               segments: const [
-
                 ButtonSegment(
                   value: 'Graph',
                   label: Text('Graph'),
                   icon: Icon(Icons.show_chart),
                 ),
-
                 ButtonSegment(
                   value: 'Table',
                   label: Text('Table'),
                   icon: Icon(Icons.table_chart),
                 ),
               ],
-
               selected: {selectedView},
-
               onSelectionChanged: (selection) {
                 changeView(selection.first);
               },
-
               showSelectedIcon: false,
-
               style: SegmentedButton.styleFrom(
-                selectedBackgroundColor:
-                const Color(0xFF168C85),
+                selectedBackgroundColor: const Color(0xFF168C85),
                 selectedForegroundColor: Colors.white,
               ),
             ),
@@ -1238,7 +1102,6 @@ class _AnalyticsPageState extends State<AnalyticsPage>
 
           Row(
             children: [
-
               Expanded(
                 child: buildSummaryCard(
                   'Total Revenue',
@@ -1266,7 +1129,6 @@ class _AnalyticsPageState extends State<AnalyticsPage>
           // ANALYTICS DISPLAY
 
           if (selectedView == 'Graph') ...[
-
             // REVENUE CHART
 
             buildChartCard(
@@ -1274,25 +1136,20 @@ class _AnalyticsPageState extends State<AnalyticsPage>
               subtitle: selectedPeriod == '12 Months'
                   ? 'Monthly revenue performance'
                   : 'Daily revenue performance',
-
               child: Column(
                 children: [
-
                   SizedBox(
                     height: 260,
                     child: buildRevenueChart(),
                   ),
 
                   if (activeData.isNotEmpty) ...[
-
                     const SizedBox(height: 15),
 
                     AnimatedBuilder(
                       animation: _lineAnimation,
                       builder: (context, child) {
-                        return buildProgress(
-                          _lineAnimation.value,
-                        );
+                        return buildProgress(_lineAnimation.value);
                       },
                     ),
                   ],
@@ -1309,69 +1166,29 @@ class _AnalyticsPageState extends State<AnalyticsPage>
               subtitle: selectedPeriod == '12 Months'
                   ? 'Number of bills generated monthly'
                   : 'Number of bills generated daily',
-
               child: Column(
                 children: [
-
                   SizedBox(
                     height: 250,
                     child: buildBillsChart(),
                   ),
 
                   if (activeData.isNotEmpty) ...[
-
                     const SizedBox(height: 15),
 
                     AnimatedBuilder(
                       animation: _barController,
                       builder: (context, child) {
-                        return buildProgress(
-                          _barController.value,
-                        );
+                        return buildProgress(_barController.value);
                       },
                     ),
                   ],
                 ],
               ),
             ),
-
           ] else ...[
-
             buildAnalyticsTable(),
-
           ],
-
-          const SizedBox(height: 20),
-
-          // REPLAY BUTTON
-
-          if (selectedView == 'Graph' &&
-              activeData.isNotEmpty)
-
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: replayAnimations,
-
-                icon: const Icon(Icons.play_arrow),
-
-                label: const Text(
-                  'Replay All Animations',
-                ),
-
-                style: ElevatedButton.styleFrom(
-                  backgroundColor:
-                  const Color(0xFF168C85),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 14,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-              ),
-            ),
 
           const SizedBox(height: 20),
         ],
